@@ -41,5 +41,13 @@
     "session-resume",
     "unreal-assistant"
   ],
+  "homepage": "https://github.com/xiaoqi995/dsh-deepseek-acp-resume#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/xiaoqi995/dsh-deepseek-acp-resume.git"
+  },
+  "bugs": {
+    "url": "https://github.com/xiaoqi995/dsh-deepseek-acp-resume/issues"
+  },
   "license": "MIT"
 }

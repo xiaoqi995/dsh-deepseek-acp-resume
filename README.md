@@ -46,7 +46,7 @@ UE → dsh.cmd --profile acp
 要求：Windows、DeepSeek Harness 桌面版、已经生成 `acp` 与 `desktop` 两个 DSH profile（分别运行过 `dsh --profile acp` 和 DSH 桌面端）。
 
 ```powershell
-git clone <你的仓库地址> dsh-deepseek-acp-resume
+git clone https://github.com/xiaoqi995/dsh-deepseek-acp-resume.git
 cd dsh-deepseek-acp-resume
 powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-DeepSeekAcpResume.ps1
 ```
