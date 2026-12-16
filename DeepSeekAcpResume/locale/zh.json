@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "DeepSeek ACP 会话续接",
+    "description": "为 DSH 的 ACP stdio profile 增加 session/load 与历史对话回放，让 Unreal Assistant 等客户端重开后找回会话。",
+    "detail": "docs/DETAIL.md"
+  }
+}

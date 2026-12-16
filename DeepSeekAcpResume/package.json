@@ -1,0 +1,45 @@
+{
+  "name": "dsh-plugin-deepseek-acp-resume",
+  "version": "1.1.0",
+  "description": "Visible DSH Plugins-page switch that enables ACP v1 session/load and saved-transcript replay for DeepSeek Harness ACP backends.",
+  "type": "module",
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.js",
+    "lib/bridge-core.cjs",
+    "lib/relay.cjs",
+    "lib/enablement.cjs",
+    "cordis.patch.yml",
+    "locale/*.json",
+    "icon.svg",
+    "docs",
+    "README.md",
+    "README.zh-CN.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": "^22.19.0 || >=24.0.0",
+    "dsh": "^0.3.0-rc.3"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "keywords": [
+    "deepseek-harness",
+    "dsh",
+    "cordis",
+    "acp",
+    "session-resume",
+    "unreal-assistant"
+  ],
+  "license": "MIT"
+}

@@ -1,0 +1,17 @@
+# Runtime/test state (never committed)
+.dsh-work/
+node_modules/
+*.log
+
+# Local machine installation records and backups
+Backups/
+INSTALLED.md
+*.bak
+*.bak-*
+
+# Secrets and local environment
+.env
+.env.*
+*.pem
+*.key
+.credentials*

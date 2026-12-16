@@ -1,0 +1,14 @@
+# DeepSeek ACP Resume: DSH-side compatibility layer for ACP v1 session/load.
+#
+# The relay loads once ACP application startup is accepted. The stock @deepseek-ai/dsh-acp
+# row is delayed until acpResumeBridgeReady is provided, so it binds its transport to the
+# in-process relay instead of the raw process stdio. No installed DSH package file is edited.
+
+- insert:
+    - id: deepseek-acp-resume
+      name: dsh-plugin-deepseek-acp-resume
+
+- id: acp
+  inject:
+    - acpAppStartup
+    - acpResumeBridgeReady

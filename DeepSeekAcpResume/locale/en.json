@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "DeepSeek ACP Resume",
+    "description": "Adds ACP v1 session/load and saved-transcript replay to DeepSeek Harness inside a DSH ACP stdio profile.",
+    "detail": "docs/DETAIL.md"
+  }
+}
