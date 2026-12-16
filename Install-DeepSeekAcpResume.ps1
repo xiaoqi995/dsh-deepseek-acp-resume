@@ -9,7 +9,7 @@ Both are linked to the same package; persisted desktop switch state controls the
 
 .EXAMPLE
 powershell -ExecutionPolicy Bypass -File .\Install-DeepSeekAcpResume.ps1
-powershell -ExecutionPolicy Bypass -File .\Install-DeepSeekAcpResume.ps1 -Profile acp -DesktopProfile desktop -DshCommand "D:\deepseek\resources\runtime\cli\bin\dsh.cmd"
+powershell -ExecutionPolicy Bypass -File .\Install-DeepSeekAcpResume.ps1 -Profile acp -DesktopProfile desktop -DshCommand "<DeepSeek root>\resources\runtime\cli\bin\dsh.cmd"
 #>
 param(
     [string]$Profile = 'acp',

@@ -1,7 +1,7 @@
 {
   "name": "dsh-plugin-deepseek-acp-resume",
   "version": "1.1.0",
-  "description": "Visible DSH Plugins-page switch that enables ACP v1 session/load and saved-transcript replay for DeepSeek Harness ACP backends.",
+  "description": "Fix Unreal Engine 5.9 Unreal Assistant \"Method not found: session/load\" with DeepSeek Harness (DSH): visible ACP plugin switch, saved-transcript replay, resume old conversations after editor restart.",
   "type": "module",
   "main": "./index.js",
   "exports": {
@@ -35,11 +35,23 @@
   },
   "keywords": [
     "deepseek-harness",
+    "deepseek-harness-plugin",
+    "deepseek",
     "dsh",
-    "cordis",
+    "dsh-plugin",
+    "cordis-plugin",
     "acp",
+    "agent-client-protocol",
+    "session-load",
     "session-resume",
-    "unreal-assistant"
+    "session-restore",
+    "conversation-replay",
+    "unreal-engine",
+    "unreal-engine-5",
+    "unreal-assistant",
+    "unreal-mcp",
+    "ue5",
+    "windows"
   ],
   "homepage": "https://github.com/xiaoqi995/dsh-deepseek-acp-resume#readme",
   "repository": {

@@ -1,145 +1,170 @@
-# DeepSeek ACP 会话续接
+# DeepSeek ACP 会话续接 — Unreal Assistant / UE 5.9 会话恢复插件
 
-**在 DSH 插件列表里可见、由列表里的普通开关控制启停的 ACP 历史续接插件**
+**让 DeepSeek Harness（DSH）作为 Unreal Assistant Custom Agent 时可以重开旧对话：修复 UE5.9（Unreal Engine 5.9）的 `Method not found: session/load`，重启编辑器后找回上次对话与上下文，并通过可见开关启用 ACP v1 `session/load` 兼容与 transcript replay（历史回放）。**
+[English documentation](README.md) · [插件详情](docs/DETAIL.md)
 
-包名：`dsh-plugin-deepseek-acp-resume` · 版本 **1.1.0** · 实测 DSH `0.3.0-rc.3` / Windows / Node 24.22.3 · MIT
+包名：`dsh-plugin-deepseek-acp-resume` · 版本 **v1.1.0** · **Tested with DSH `0.3.0-rc.3` · Node `24.22.3` · Windows** · MIT
 
-## 你会看到什么
+## 为什么需要这个插件
 
-安装后打开 **DSH → 插件**，可以找到：
+Unreal Engine 5.9 的 Unreal Assistant 重新打开已保存的 Custom Agent 对话时，会通过 ACP v1 发送 `session/load`。DeepSeek Harness 的原生 ACP profile 支持 `session/resume`，但不实现 `session/load`；原生的 `session/resume` 只恢复后端会话，**不会把历史作为 `session/update` 回放给客户端**。因此界面通常会报：
 
-- 英文界面：**DeepSeek ACP Resume**
-- 中文界面：**DeepSeek ACP 会话续接**
+```text
+The agent could not reopen this conversation. If you send a message here, the agent answers without the earlier messages.
+```
 
-它使用 DSH 插件列表自带的开关，没有另造一个设置页。
+```text
+代理报告了错误："Method not found": session/load
+```
+
+```text
+Method not found: session/load
+```
+
+JSON-RPC 错误码：`-32601`。
+
+上次对话通常仍保存在 DSH 的本地持久化中；缺的是 ACP 方法兼容与给 Unreal 客户端的历史回放。本插件是 **DSH 原生、进程内的兼容层**，在 DSH 插件页面用一个普通开关控制是否启用 `session/load` 与回放。
+
+## 安装后你会看到什么
+
+打开 **DSH → 插件**，查找 **DeepSeek ACP 会话续接**（英文界面 **DeepSeek ACP Resume**）。它直接使用 DSH 插件列表自带的开关，没有另造设置页。
 
 | 开关状态 | 实际效果 |
 |---|---|
-| **打开（默认）** | `dsh --profile acp` 声明 `loadSession = true`，把 `session/load` 翻译为真实 `session/resume` 并回放历史。**一直生效**：后来启动的 UE 编辑器／ACP 进程即使此时 DSH 桌面端没开着，也会按已保存的开关状态启用；已经打开的 ACP 进程也会在下一个请求读取到开关变化。 |
-| **关闭** | 中继进入透明直通模式：不改 `initialize` 能力、不翻译 `session/load`、不写对话缓存。原生 DSH 会重新返回 `Method not found: session/load`，即与安装插件前的原生行为一致。 |
+| **打开（ON）** | ACP 后台声明 `loadSession = true`。中继拦截 `session/load`，调用原生 `session/resume`，按顺序把历史作为标准 `session/update` 回放，再确认 load，Unreal Assistant 因此能恢复消息与工具记录。之后的新提问继续使用真实恢复的 DeepSeek 上下文。 |
+| **关闭（OFF）** | 透明直通：不改 `initialize` 能力、不拦截／不回放 `session/load`、关闭期间不写新对话缓存。原生 DSH 重新返回 `Method not found: session/load`。可用于回滚、对照和排查。 |
 
-开关状态由 DSH 插件管理器保存在 `desktop` profile 的配置文件里，不靠桌面端进程一直运行来维持。
+开关状态由 DSH 插件管理器持久化在桌面 profile。开关为 ON 时，即使 DSH 桌面端没有运行，之后启动的 UE 也会启用兼容功能。1.1.0 中，已经运行的 ACP 后台会在下一次相关请求读取最新开关；安装或更新插件代码后，重新打开一次 Unreal Editor，让新 ACP 子进程加载新代码。
 
-> 本机已安装并开启。若插件页还没有刷新出条目，关掉再打开 DSH 桌面端即可。修改开关后不用重启即可影响下一次 ACP 请求；重开 UE 编辑器后新启动的 DSH 进程也读到同一个开关。
+### 原生 DSH 与本插件对比
 
-## 为什么一个插件同时装在 desktop 和 acp
+| 模式 | `loadSession` / `session/load` | 历史回放 | 重开已保存对话 |
+|---|---|---|---|
+| 原生 DeepSeek Harness ACP | 未声明 `loadSession`，不实现 `session/load` | 原生 `session/resume` 恢复会话上下文，但不会向客户端回放 | UE 收到 `-32601`，提示无法重开该对话 |
+| **本插件 ON** | 声明 `loadSession: true`；`session/load` → 原生 `session/resume` | 在 load 成功响应前用标准 `session/update` 回放历史 | 历史与工具记录恢复，真实上下文可继续 |
+| **本插件 OFF** | 不改写，请求原样交给原生服务 | 关闭 | 与原生 DSH 一致；无需卸载即可回滚 |
 
-DSH 的插件列表只显示当前桌面 profile 的插件，而 UE 启动的是独立的 `dsh --profile acp` 进程。1.1.0 用一个包承担两种角色：
+## 快速安装
+
+前置条件：Windows、已安装 DeepSeek Harness 桌面版，并已有 `acp`、`desktop` 两个 DSH profile（分别运行过 `dsh --profile acp`、打开过 DSH 桌面端）。从仓库根目录执行：
+
+```powershell
+git clone https://github.com/xiaoqi995/dsh-deepseek-acp-resume.git
+cd dsh-deepseek-acp-resume
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Install-DeepSeekAcpResume.ps1
+```
+
+- **不需要改 Unreal Assistant 的 Custom Agent 命令**：仍是原生 `dsh.cmd --profile acp`。
+- **不需要 UE C++ 插件**；这是 DSH 侧原生插件，也不会修改已安装的 DSH 或 UE 包文件。
+- 安装后重启一次 Unreal Editor。若 DSH 插件页尚未刷新出条目，关闭并重开 DSH 桌面端。
+
+安装脚本先把 profile 的小配置文件备份到 `%LOCALAPPDATA%\DeepSeekAcpResume\backups\`，再调用官方 DSH CLI：
 
 ```text
-DSH 桌面端插件列表
-  DeepSeek ACP 会话续接  [开关]  ← 你操作的地方
-        │ 状态持久化到 desktop profile
-        ▼
-UE 启动 dsh --profile acp
-  ┌──────────────────── 同一个 DSH 进程 ────────────────────┐
-  │  插件读取桌面开关状态                                   │
-  │  开：initialize/load 改写 + 历史回放                    │
-  │  关：原样透传                                          │
-  │            │ SDK 面向的 stdio（进程内管道）              │
-  │            ▼                                           │
-  │  原生 @deepseek-ai/dsh-acp（不改安装文件）              │
-  │  真实模型、工具、UE MCP、权限、持久化                   │
-  └─────────────────────────────────────────────────────────┘
+dsh plugin --profile acp add link:<本包路径>
+dsh plugin --profile desktop add link:<本包路径>
 ```
 
-- 在桌面 profile 中，插件正常激活，登记开关并等待可选的 ACP 启动服务；它不会碰桌面端的 stdio 或聊天。
-- 在 ACP profile 中，`acpAppStartup` 出现后插件用两个 `PassThrough` 接管进程交给原生 `@deepseek-ai/dsh-acp` 的 stdio，并提供 `acpResumeBridgeReady`，原生 ACP 行等它就绪后才挂载。
-- **不修改 DSH 安装目录下的任何包文件**，只通过 profile 的 bundle/宿主补丁组合扩展。
+若通过 CLI 注册 desktop profile，建议先关闭 DSH 桌面端。在已运行的 DSH 中，也可以通过插件管理器的 `plugin_manager install_bundle` 安装同一个包，它会热生效到列表。
 
-## 生效后的行为
-
-开关打开时处理客户端 `session/load`：
-
-1. 若桌面会话开关为开，发内部 `session/resume` 给同进程的原生 ACP 服务。
-2. 原生恢复真实持久会话，保留 cwd、编辑器 MCP、模型、权限与真实上下文。
-3. 插件先把历史作为标准 `session/update` 回放，再返回 `session/load` 成功响应；恢复期间实时通知排在响应后。
-4. 新提问继续由真实 DeepSeek 会话处理，不是假回复。
-5. 开关关闭时以上改写全部不执行，直接走原生服务。
-
-历史来源：经开启状态插件观察过的对话有 `sessions\<id>.jsonl` 回放缓存；安装前旧会话或日志更新时从 DSH 的 `session.v4.jsonl.zstd` 持久日志重建，支持文字、图片附件、思考、工具调用与结果。配置项由真实 `session/resume` 返回，usage/瞬时 UI 不参与回放。
-
-## 安装说明
-
-本机已安装，无需重复执行。给其他机器安装：
-
-先决条件：已有 `acp` profile（以前运行过 `dsh --profile acp`）和 `desktop` profile（安装过 DSH 桌面端）。
+不运行脚本时，可在仓库根目录手动执行：
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\DSHPlugin\Install-DeepSeekAcpResume.ps1
+$dsh = "<DeepSeek 安装目录>\resources\runtime\cli\bin\dsh.cmd"
+$package = (Resolve-Path ".\DeepSeekAcpResume").Path
+& $dsh plugin --profile acp add "link:$package"
+& $dsh plugin --profile desktop add "link:$package"
 ```
 
-脚本会：
-
-1. 备份目标 profile 的小配置文件到 `%LOCALAPPDATA%\DeepSeekAcpResume\backups\`；
-2. 调用官方 `dsh plugin --profile acp add link:<本包>`，安装执行中继的 ACP 侧；
-3. 调用官方 `dsh plugin --profile desktop add link:<本包>`，注册可见插件条目（若桌面端已开，建议先退出再执行；本机实际安装使用 DSH 的 `plugin_manager install_bundle` 在线完成，无需重启）。
-
-手动安装等价命令：
-
-```powershell
-& "D:\deepseek\resources\runtime\cli\bin\dsh.cmd" plugin --profile acp add "link:D:/ue5 project AI/ue_dsh_plugin/DSHPlugin/DeepSeekAcpResume"
-& "D:\deepseek\resources\runtime\cli\bin\dsh.cmd" plugin --profile desktop add "link:D:/ue5 project AI/ue_dsh_plugin/DSHPlugin/DeepSeekAcpResume"
-```
-
-UE 的 Unreal Assistant 保持原配置即可：
+Unreal Assistant 保持原设置：
 
 | 字段 | 值 |
 |---|---|
-| Custom Agent Command | `D:\deepseek\resources\runtime\cli\bin\dsh.cmd` |
+| Custom Agent Command | `<DeepSeek 安装目录>\resources\runtime\cli\bin\dsh.cmd` |
 | Custom Agent Arguments | `--profile acp` |
 
-装好或更新插件后，完全关闭并重新打开一次 UE 编辑器，让旧 ACP 子进程退出、新进程加载新版代码。
+## 工作方式
 
-## 如何确认开关生效
+DSH 的 profile 相互隔离，因此同一个包承担两个协作角色：
 
-### 在插件列表
-
-打开 DSH → 插件，找到 **DeepSeek ACP 会话续接 / DeepSeek ACP Resume**，右边是普通启用开关。关闭时条目仍保留但显示禁用，重新打开即恢复。
-
-命令行查看本机持久状态：桌面端 `profiles\desktop\cordis.patch.yml` 中出现
-
-```yaml
-- id: deepseek-acp-resume
-  disabled: true
+```text
+DSH 桌面端插件列表
+  DeepSeek ACP 会话续接  [开关]
+        │ 持久化到 desktop profile（bundle 选择 + disabled 覆盖）
+        ▼
+UE 启动 dsh --profile acp
+  ┌──────────────────── 同一个 DSH 进程 ────────────────────┐
+  │  插件按需读取桌面开关                                   │
+  │  ON ：改写 initialize/load + 回放历史                    │
+  │  OFF：全部原样透传                                      │
+  │            │ SDK 面向的 stdio（进程内 PassThrough）      │
+  │            ▼                                           │
+  │  原生 @deepseek-ai/dsh-acp（不改安装文件）              │
+  │  真实模型、工具、UE MCP、权限确认、持久化               │
+  └─────────────────────────────────────────────────────────┘
 ```
 
-表示开关关；该覆盖被移除（或 `disabled: false`）且 `desktop/package.json` 的 bundles 仍含 `dsh-plugin-deepseek-acp-resume` 表示开。
+- **桌面角色：** 作为轻量、active 的插件条目出现在 DSH 插件列表，登记用户可见的开关；可选等待 `acpAppStartup`，从不接触桌面端聊天或 stdio。
+- **ACP 角色：** `--profile acp` 的启动被接受后，可选的 `ctx.inject(['acpAppStartup'], ...)` 回调安装进程内中继并提供 `acpResumeBridgeReady`。原生 ACP 行等它就绪后才挂载，因此绑定到中继的进程内流；不修改已安装的 DSH 包文件。
 
-### 观察 ACP 行为
+开关打开时，`initialize` 才声明 `loadSession: true`。处理 `session/load` 时，中继用内部 id 调用原生 `session/resume`，把持久对话投影为标准 `session/update`，先回放再确认原 load，然后释放排队中的实时后端通知。模型路由、工具、MCP、权限、取消、持久化仍由原生服务负责；回答来自真实恢复的 DeepSeek 上下文，不是插件伪造的回复。
 
-- 开关关：`initialize` 不再返回 `loadSession: true`；`session/load` 返回原生 `-32601 Method not found: session/load`。
-- 开关开：`initialize` 返回 `loadSession: true`；`session/load` 响应前先回放历史，再成功恢复。
-- 需要元数据诊断日志时，启动 UE 前设 `DSH_ACP_RESUME_DEBUG=1`，查看 `%USERPROFILE%\.dsh\acp-resume\relay.log` 里的 `compatibility switch is ON/OFF`、回放条数；不记对话内容。
+回放覆盖持久化的 ACP v1 可见内容：用户／助手文字与图片、思考、工具调用、结果和图片；没有结果的悬空工具调用以 failed 关闭。用量计数与瞬时 UI 状态不回放，当前 `configOptions` 来自真实 `session/resume` 响应。没有中继缓存的旧会话从 DSH 的 `session.v4.jsonl.zstd` 日志及附件对象重建。
 
-本机 1.1.0 已验证：
+## 验证
 
-- DSH 实际插件管理 API 列表：`moduleName=dsh-plugin-deepseek-acp-resume`，`enabled=true`，`fiberPhase=active`。
-- 用同一插件管理 API 切 OFF：持久配置写入 `disabled: true`；新的真实 DSH 进程返回原生 `loadSession` 缺失与 `Method not found: session/load`。
-- **同一个已运行的 DSH ACP 进程**：ON → 切 OFF → 请求 `session/load` 得原生错误 → 切 ON → 同进程 `session/load` 成功回放 347 条。日志按顺序记录 `switch is ON → OFF → ON`。
-- 全新真实 DeepSeek 会话跨进程测试：`DSH_PLUGIN_OK` 后退出，用新进程 `session/load` 回放原提问／思考／回答，再追问仍回复 `DSH_PLUGIN_OK`。
-- `DSHPlugin\tests\run-tests.cmd`：3 组进程内协议测试全部通过，含 OFF→ON→OFF 动态开关。
+- 插件页／插件清单中可找到 `dsh-plugin-deepseek-acp-resume`（条目 `include:deepseek-acp-resume`），开启时为 active。
+- ON：`initialize.agentCapabilities.loadSession === true`；`session/load` 先回放再成功返回。
+- OFF：原生 `loadSession` 缺失；`session/load` 返回 `-32601 Method not found: session/load`。
+- 启动客户端前设 `DSH_ACP_RESUME_DEBUG=1`，可在 `%USERPROFILE%\.dsh\acp-resume\relay.log` 查看仅元数据的诊断：开关切换、回放条数、会话 ID 与错误；不记录对话文字。
 
-## 状态与隐私
+自动测试不访问网络、不调用模型。从仓库根目录执行：
 
-默认状态目录：`%USERPROFILE%\.dsh\acp-resume`（`DSH_ACP_RESUME_HOME` 或插件 config `stateDir` 可覆盖）。
+```bat
+tests\run-tests.cmd
+```
 
-- 开关本体的持久状态位于 `desktop` profile 配置，不在本目录；不要手改，优先用插件列表开关。
-- `sessions\*.jsonl`：开启状态下的本地明文回放缓存；关闭时不写新对话缓存。已有旧缓存不会自行上传，可手删。
-- `relay.log`：仅 `DSH_ACP_RESUME_DEBUG=1` 时写，只含元数据。
-- 没有遥测、额外网络代码或额外账号；模型请求仍由 DSH 自己发出。
-
-## 卸载
+也可以直接用 Node 24：
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\DSHPlugin\Uninstall-DeepSeekAcpResume.ps1
+node tests\relay.test.cjs
 ```
 
-脚本从 `acp` 与 `desktop` 两个 profile 调用官方 `dsh plugin remove`（同时移除依赖与 bundles 条目）。重启 DSH 桌面端和 UE 后恢复原始行为。只想暂停功能不必卸载，直接关插件列表里的开关即可。状态目录 `%USERPROFILE%\.dsh\acp-resume` 可手删；不要删 DSH 自己的会话数据。
+3 组无第三方依赖的进程内测试覆盖 ACP 翻译与回放顺序、持久化行／bundle 开关状态，以及同一个运行中中继的 `OFF → ON → OFF` 动态行为。
+
+在真实环境验证中（DSH `0.3.0-rc.3`、Node `24.22.3`、Windows）：
+
+- 插件清单列出该行，`enabled: true`、`fiberPhase: active`。
+- 通过插件管理器关闭开关会持久化 `- id: deepseek-acp-resume` / `disabled: true`；新的真实 ACP 进程不报告 `loadSession`，并返回原生 `-32601`。
+- **同一个已运行的 ACP 进程**：切 OFF 后下一次 `session/load` 返回原生 `-32601`；再切 ON 后下一次 load 成功并先回放 347 条更新。诊断按顺序记录 ON → OFF → ON。
+- 真实 DeepSeek 新会话回复 `DSH_PLUGIN_OK`；全新进程加载它并回放后，追问上一回复仍答对，证明恢复的是真实上下文。
+
+## 状态、隐私与卸载
+
+默认状态目录：`%USERPROFILE%\.dsh\acp-resume`（用 `DSH_ACP_RESUME_HOME` 或插件配置 `stateDir` 覆盖）。
+
+- 开关权威状态由 DSH 插件管理器保存在 desktop profile（`package.json` bundles 与 `cordis.patch.yml` 行覆盖）。请用插件页开关，不要手改。
+- `sessions\<id>.jsonl`：仅在 ON 时写的本地明文回放缓存，不上传，可单独删除。
+- `relay.log`：仅 `DSH_ACP_RESUME_DEBUG=1` 时写，只有元数据。
+
+项目没有遥测、额外网络调用、凭据或内置模型；模型请求由 DSH 发出。不要把 `.dsh` 状态、API Key、对话日志或个人安装记录提交到公开仓库。
+
+从仓库根目录卸载：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File .\Uninstall-DeepSeekAcpResume.ps1
+```
+
+脚本对 `acp` 与 `desktop` 同时调用 `dsh plugin remove`，移除依赖与 bundle 选择。之后重启 DSH 桌面端和 Unreal Editor。只暂停不必卸载，直接关插件列表里的开关即可。卸载不会删除 DeepSeek 自己的会话日志。
 
 ## 兼容边界
 
-- 仅实测于 DSH `0.3.0-rc.3` / Node `24.22.3` / Windows；`engines.dsh` 为 `^0.3.0-rc.3`，其它版本需复测。
-- 依赖 Cordis 可选注入顺序、ACP stdio profile 的进程流绑定、插件管理器持久化格式（bundle 列表与 `cordis.patch.yml` disabled 覆盖）；DSH 升级后应重新跑测试。
-- 若未来官方原生补齐 `session/load` 与回放，直接用官方实现并卸载本插件。
-- 不包含 DeepSeek 或 Epic 的源码；与二者无隶属或背书关系。
+- 仅实测于 DSH `0.3.0-rc.3`、Node `24.22.3`、Windows；`engines.dsh` 是 `^0.3.0-rc.3`，不代表支持未测版本。
+- 依赖 Cordis 可选注入顺序、ACP stdio profile 的进程流绑定、DSH 持久化的 bundle/行开关格式；DSH 升级后请重新测试。
+- 回放遵循 DSH 原有的工程目录校验；移动过工程目录可能被原生 `session/resume` 拒绝。
+- 若上游将来原生支持 `session/load` 和对话回放，优先采用官方实现并可卸载本插件。
+- 独立社区兼容项目，**与 DeepSeek、Epic Games 无隶属或背书关系**；相关商标归各自权利人所有。
+
+## 许可证
+
+[MIT](LICENSE)
